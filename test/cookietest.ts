@@ -17,7 +17,7 @@ test("parseSetCookie splits the name value pair from attributes", () => {
   assert.deepEqual(cookie.attributes, [
     { name: "path", value: "/" },
     { name: "httponly", value: null },
-    { name: "samesite", value: "lax" }
+    { name: "samesite", value: "Lax" }
   ]);
 });
 

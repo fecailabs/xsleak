@@ -10,8 +10,27 @@ export interface ParsedCookie {
   attributes: CookieAttribute[];
 }
 
+export function splitSetCookie(raw: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (const char of raw) {
+    if (char === '"') {
+      quoted = !quoted;
+    }
+    if (char === ";" && !quoted) {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts;
+}
+
 export function parseSetCookie(raw: string): ParsedCookie {
-  const parts = raw.split(";");
+  const parts = splitSetCookie(raw);
   const pair = parts[0] ?? "";
   const equals = pair.indexOf("=");
   const name = (equals === -1 ? pair : pair.slice(0, equals)).trim();
