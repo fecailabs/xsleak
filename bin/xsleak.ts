@@ -70,13 +70,7 @@ interface ParsedArgs {
 }
 
 const VALUE_FLAGS: Record<string, "checks" | "timeout" | "output" | "file"> = {
-  "--checks": "checks",
-  "-t": "timeout",
-  "--timeout": "timeout",
-  "-o": "output",
-  "--output": "output",
-  "-f": "file",
-  "--file": "file"
+  "--checks": "checks", "-t": "timeout", "--timeout": "timeout", "-o": "output", "--output": "output", "-f": "file", "--file": "file"
 };
 const BOOLEAN_FLAGS = new Set(["--json", "-q", "--quiet", "-nc", "--no-color"]);
 
@@ -193,6 +187,7 @@ async function probeMode(parsed: ParsedArgs, out: string[]): Promise<number> {
   if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
     throw new UsageError(`target URL must be http or https, got "${parsedUrl.protocol}"`);
   }
+  const scheme = parsedUrl.protocol.replace(":", "");
   const timeout = parsed.timeout ?? DEFAULT_TIMEOUT_SECONDS;
   const checks = selectedChecks(parsed);
   const response = await probeTarget(target, timeout);
@@ -205,7 +200,7 @@ async function probeMode(parsed: ParsedArgs, out: string[]): Promise<number> {
       method: response.method,
       headers: new HeaderBlock(response.headers.map(([name, value]) => ({ name, value })), response.status, response.statusText, false),
       cookies: parseAllSetCookie(response.setCookie),
-      scheme: parsedUrl.protocol.replace(":", "")
+      scheme
     },
     net: {
       fetchWithOrigin: () => fetchWithOrigin(target, timeout),
@@ -227,7 +222,7 @@ async function headersMode(parsed: ParsedArgs, out: string[]): Promise<number> {
   try {
     text = readFileSync(parsed.file, "utf8");
   } catch (error) {
-    throw new Error(`cannot read ${parsed.file}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`cannot read ${parsed.file}: ${messageOf(error)}`);
   }
   const block = HeaderBlock.parse(text);
   const checks = selectedChecks(parsed);
@@ -246,8 +241,7 @@ async function headersMode(parsed: ParsedArgs, out: string[]): Promise<number> {
     offline: true
   };
   const run = await runChecks(context, checks);
-  const payload = payloadFor("headers", parsed.file, run, context);
-  payload.source = parsed.file;
+  const payload: ReportPayload = { ...payloadFor("headers", parsed.file, run, context), source: parsed.file };
   emit(payload, parsed, out, { headers: block.entries });
   return payload.exitCode;
 }
@@ -283,15 +277,9 @@ export async function runCli(argv: string[]): Promise<CliRun> {
       err.push(USAGE);
       return finish(2);
     }
-    if (parsed.mode === "probe") {
-      return finish(await probeMode(parsed, out));
-    }
-    if (parsed.mode === "headers") {
-      return finish(await headersMode(parsed, out));
-    }
-    if (parsed.mode === "techniques") {
-      return finish(techniquesMode(parsed, out));
-    }
+    if (parsed.mode === "probe") return finish(await probeMode(parsed, out));
+    if (parsed.mode === "headers") return finish(await headersMode(parsed, out));
+    if (parsed.mode === "techniques") return finish(techniquesMode(parsed, out));
     throw new UsageError(`unknown mode "${parsed.mode}", expected probe, techniques or headers`);
   } catch (error) {
     err.push(`error: ${messageOf(error)}`);
@@ -303,12 +291,8 @@ export async function runCli(argv: string[]): Promise<CliRun> {
 const entry = process.argv[1] ?? "";
 if (entry.endsWith("xsleak.ts")) {
   runCli(process.argv.slice(2)).then((run) => {
-    if (run.stdout.length > 0) {
-      process.stdout.write(run.stdout);
-    }
-    if (run.stderr.length > 0) {
-      process.stderr.write(run.stderr);
-    }
+    if (run.stdout.length > 0) process.stdout.write(run.stdout);
+    if (run.stderr.length > 0) process.stderr.write(run.stderr);
     process.exitCode = run.code;
   });
 }
