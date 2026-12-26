@@ -15,7 +15,7 @@ class UsageError extends Error {
   }
 }
 
-const USAGE = `xsleak ${VERSION} - XS-Leak surface auditor for authorized web testing
+const USAGE = `xsleak ${VERSION} - XS-Leak surface auditor for authorised web testing
 
 Usage:
   xsleak probe <url> [--checks <csv>] [-t <seconds>] [--json] [-o <file>] [-q] [-nc]
