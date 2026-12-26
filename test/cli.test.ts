@@ -264,3 +264,19 @@ test("-o writes the report to a file and stdout notes the path", async () => {
     await stopFixture(fixture);
   }
 });
+
+test("-t and -nc are accepted and bound to the probe run", async () => {
+  const fixture = await startFixture("hardened");
+  try {
+    const run = await runCli(["probe", fixture.url, "-t", "2", "-nc"]);
+    assert.equal(run.code, 0);
+    assert.equal(run.stderr, "");
+    assert.match(run.stdout, /request: HEAD -> 200/);
+    assert.ok(!run.stdout.includes("\x1b["));
+    const bad = await runCli(["probe", fixture.url, "-t", "0"]);
+    assert.equal(bad.code, 2);
+    assert.match(bad.stderr, /positive number of seconds/);
+  } finally {
+    await stopFixture(fixture);
+  }
+});
