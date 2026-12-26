@@ -50,7 +50,9 @@ interface CheckSpec {
   run(context: CheckContext): Promise<Finding[]>;
 }
 
-function finding(check: string, severity: Severity, title: string, detail: string, evidence: string[]): Finding {
+function finding(check: string, severity: Severity, title: string,
+      detail: string,
+      evidence: string[]): Finding {
   return { check, severity, title, detail, evidence };
 }
 
@@ -94,15 +96,8 @@ async function checkFraming(context: CheckContext): Promise<Finding[]> {
   if (xfo !== null && !xfoSafe) {
     evidence.push(`note: X-Frame-Options "${xfo}" is not DENY/SAMEORIGIN and is ignored by modern browsers`);
   }
-  return [
-    finding(
-      "framing",
-      "medium",
-      "response can be framed by attacker pages",
-      "missing or ineffective framing defences expose framed-response techniques such as timing, rendering-state and click-gated leaks",
-      evidence
-    )
-  ];
+  return [finding("framing", "medium", "response can be framed by attacker pages",
+    "missing or ineffective framing defences expose framed-response techniques such as timing, rendering-state and click-gated leaks", evidence)];
 }
 
 async function checkCacheProbe(context: CheckContext): Promise<Finding[]> {
@@ -110,28 +105,18 @@ async function checkCacheProbe(context: CheckContext): Promise<Finding[]> {
     return [];
   }
   const status = context.target.headers.statusAssumed ? "200 (assumed: no status line in saved headers)" : "200";
-  return [
-    finding(
-      "cache-probe",
-      "low",
-      "cacheable 200 response without Cache-Control",
-      "shared cache state enables cache probing that reveals which protected paths a victim has requested (informational)",
-      [`status: ${status}`, headerEvidence(context.target.headers, "cache-control")]
-    )
-  ];
+  return [finding("cache-probe", "low", "cacheable 200 response without Cache-Control",
+    "shared cache state enables cache probing that reveals which protected paths a victim has requested (informational)",
+    [`status: ${status}`, headerEvidence(context.target.headers, "cache-control")])];
 }
 
 async function checkReferrerLeak(context: CheckContext): Promise<Finding[]> {
   const policy = context.target.headers.get("referrer-policy");
   if (policy === null) {
     return [
-      finding(
-        "referrer-leak",
-        "medium",
-        "full-URL referrer leakage under the browser default policy",
+      finding("referrer-leak", "medium", "full-URL referrer leakage under the browser default policy",
         "without Referrer-Policy the browser default leaks full URLs of the page to every cross-site destination it links to",
-        [headerEvidence(context.target.headers, "referrer-policy")]
-      )
+        [headerEvidence(context.target.headers, "referrer-policy")])
     ];
   }
   const directives = policy.split(",").map((token) => token.trim().toLowerCase()).filter((token) => token !== "");
@@ -140,15 +125,9 @@ async function checkReferrerLeak(context: CheckContext): Promise<Finding[]> {
     return [];
   }
   const title = effective === "unsafe-url" ? "Referrer-Policy unsafe-url leaks full URLs everywhere" : "weak or unrecognized Referrer-Policy";
-  return [
-    finding(
-      "referrer-leak",
-      "medium",
-      title,
-      "the effective policy does not restrict the referrer to origin-level granularity, so full URLs with paths and query strings leak cross-site",
-      [`referrer-policy: ${policy} (effective: ${effective ?? "no known directive"})`]
-    )
-  ];
+  return [finding("referrer-leak", "medium", title,
+    "the effective policy does not restrict the referrer to origin-level granularity, so full URLs with paths and query strings leak cross-site",
+    [`referrer-policy: ${policy} (effective: ${effective ?? "no known directive"})`])];
 }
 
 async function checkCorsReflect(context: CheckContext): Promise<Finding[]> {
@@ -157,35 +136,18 @@ async function checkCorsReflect(context: CheckContext): Promise<Finding[]> {
   const allowOrigin = headers.get("access-control-allow-origin");
   const allowCredentials = headers.get("access-control-allow-credentials");
   if (allowOrigin !== null && allowOrigin !== "*" && credentialsTrue(allowCredentials)) {
-    findings.push(
-      finding(
-        "cors-reflect",
-        "high",
-        "credentialled cross-origin reads allowed by a static origin allow-list",
-        "a specific ACAO origin combined with Allow-Credentials true grants that origin authenticated reads of every response",
-        [
-          headerEvidence(headers, "access-control-allow-origin"),
-          headerEvidence(headers, "access-control-allow-credentials")
-        ]
-      )
-    );
+    findings.push(finding("cors-reflect", "high", "credentialled cross-origin reads allowed by a static origin allow-list",
+      "a specific ACAO origin combined with Allow-Credentials true grants that origin authenticated reads of every response",
+      [headerEvidence(headers, "access-control-allow-origin"), headerEvidence(headers, "access-control-allow-credentials")]));
   }
   if (context.net !== null) {
     const echo = await context.net.fetchWithOrigin();
     if (echo.allowOrigin !== null && echo.allowOrigin === ORIGIN_SENTINEL && credentialsTrue(echo.allowCredentials)) {
-      findings.push(
-        finding(
-          "cors-reflect",
-          "high",
-          "response reflects the request Origin with credentials enabled",
-          "any origin can read these responses with cookies attached, a direct credentialled cross-origin read primitive",
-          [
-            `sentinel request origin: ${ORIGIN_SENTINEL}`,
-            `access-control-allow-origin: ${echo.allowOrigin} (reflected exactly)`,
-            `access-control-allow-credentials: ${echo.allowCredentials ?? "<absent>"}`
-          ]
-        )
-      );
+      findings.push(finding("cors-reflect", "high", "response reflects the request Origin with credentials enabled",
+        "any origin can read these responses with cookies attached, a direct credentialled cross-origin read primitive",
+        [`sentinel request origin: ${ORIGIN_SENTINEL}`,
+          `access-control-allow-origin: ${echo.allowOrigin} (reflected exactly)`,
+          `access-control-allow-credentials: ${echo.allowCredentials ?? "<absent>"}`]));
     }
   }
   return findings;
@@ -196,15 +158,9 @@ async function checkCookiesSameSite(context: CheckContext): Promise<Finding[]> {
   if (offenders.length === 0) {
     return [];
   }
-  return [
-    finding(
-      "cookies-samesite",
-      "medium",
-      `Set-Cookie without SameSite: ${cookieNames(offenders).join(", ")}`,
-      "cookies that attach to cross-site requests sustain CSRF and session-state XS-Leaks such as cross-site search oracles",
-      offenders.map((cookie) => `set-cookie: ${cookie.raw}`)
-    )
-  ];
+  return [finding("cookies-samesite", "medium", `Set-Cookie without SameSite: ${cookieNames(offenders).join(", ")}`,
+    "cookies that attach to cross-site requests sustain CSRF and session-state XS-Leaks such as cross-site search oracles",
+    offenders.map((cookie) => `set-cookie: ${cookie.raw}`))];
 }
 
 async function checkCookiesSecureHttp(context: CheckContext): Promise<Finding[]> {
@@ -216,26 +172,14 @@ async function checkCookiesSecureHttp(context: CheckContext): Promise<Finding[]>
   const missing = cookies.filter((cookie) => !isSecure(cookie));
   const ineffective = cookies.filter((cookie) => isSecure(cookie));
   if (missing.length > 0) {
-    findings.push(
-      finding(
-        "cookies-secure-http",
-        "low",
-        `cookie without Secure over cleartext http: ${cookieNames(missing).join(", ")}`,
-        "these cookies travel unencrypted and can be captured or rewritten by a network attacker",
-        cookieEvidence(transportEvidence(context), missing)
-      )
-    );
+    findings.push(finding("cookies-secure-http", "low", `cookie without Secure over cleartext http: ${cookieNames(missing).join(", ")}`,
+      "these cookies travel unencrypted and can be captured or rewritten by a network attacker",
+      cookieEvidence(transportEvidence(context), missing)));
   }
   if (ineffective.length > 0) {
-    findings.push(
-      finding(
-        "cookies-secure-http",
-        "low",
-        `Secure attribute not honoured over http delivery: ${cookieNames(ineffective).join(", ")}`,
-        "browsers discard Secure cookies served over http on non-trustworthy origins, so the flagged protection is absent in practice",
-        cookieEvidence(transportEvidence(context), ineffective)
-      )
-    );
+    findings.push(finding("cookies-secure-http", "low", `Secure attribute not honoured over http delivery: ${cookieNames(ineffective).join(", ")}`,
+      "browsers discard Secure cookies served over http on non-trustworthy origins, so the flagged protection is absent in practice",
+      cookieEvidence(transportEvidence(context), ineffective)));
   }
   return findings;
 }
@@ -247,15 +191,9 @@ async function checkCoopMissing(context: CheckContext): Promise<Finding[]> {
     return [];
   }
   const title = coop === null ? "document lacks Cross-Origin-Opener-Policy" : `weak Cross-Origin-Opener-Policy value "${coop}"`;
-  return [
-    finding(
-      "coop-missing",
-      "medium",
-      title,
-      "attacker pages keep a live opener reference and can run window-name, property-probing and postMessage style leaks (low-medium depending on state)",
-      [headerEvidence(headers, "cross-origin-opener-policy")]
-    )
-  ];
+  return [finding("coop-missing", "medium", title,
+    "attacker pages keep a live opener reference and can run window-name, property-probing and postMessage style leaks (low-medium depending on state)",
+    [headerEvidence(headers, "cross-origin-opener-policy")])];
 }
 
 async function checkErrorPageOracle(context: CheckContext): Promise<Finding[]> {
@@ -272,19 +210,10 @@ async function checkErrorPageOracle(context: CheckContext): Promise<Finding[]> {
   if (delta < ORACLE_DELTA_MIN_BYTES) {
     return [];
   }
-  return [
-    finding(
-      "error-page-oracle",
-      "info",
-      "error page length varies with the request path (oracle-prone)",
-      "size differences between not-found responses enable error-page oracles that probe arbitrary values or session state",
-      [
-        `GET ${short.path} -> ${short.status}, ${short.bodyLength} bytes`,
-        `GET ${long.path} -> ${long.status}, ${long.bodyLength} bytes`,
-        `length delta: ${delta} bytes (threshold ${ORACLE_DELTA_MIN_BYTES})`
-      ]
-    )
-  ];
+  return [finding("error-page-oracle", "info", "error page length varies with the request path (oracle-prone)",
+    "size differences between not-found responses enable error-page oracles that probe arbitrary values or session state",
+    [`GET ${short.path} -> ${short.status}, ${short.bodyLength} bytes`, `GET ${long.path} -> ${long.status}, ${long.bodyLength} bytes`,
+      `length delta: ${delta} bytes (threshold ${ORACLE_DELTA_MIN_BYTES})`])];
 }
 
 const CHECKS: CheckSpec[] = [
