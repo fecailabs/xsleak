@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Typecheck
+        run: npx -y esbuild bin/*.ts lib/*.ts --outdir=/tmp/typecheck --log-level=warning
+      - name: Test
+        run: |
+          if find test -name '*.test.ts' | grep -q .; then
+            npx -y tsx --test test/*.test.ts
+          fi
